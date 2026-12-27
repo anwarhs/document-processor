@@ -1,0 +1,19 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments & secrets
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Type checkers & linters
+.mypy_cache/
+.ruff_cache/
+
+# Ignore temp folder and files
+.temp
+temp/
