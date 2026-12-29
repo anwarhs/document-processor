@@ -1,13 +1,14 @@
 import cv2
 import imutils
 import numpy as np
+from pathlib import Path
 from PIL import Image, ImageColor, ImageEnhance
 
 
 class image_helper:
     @staticmethod
     def adjust_brightness(
-        in_file: str, out_file: str, brightness_factor: float = 1.5
+        in_file: Path | str, out_file: Path | str, brightness_factor: float = 1.5
     ) -> None:
         with Image.open(in_file) as img:
             enhancer = ImageEnhance.Brightness(img)
@@ -16,7 +17,7 @@ class image_helper:
 
     @staticmethod
     def adjust_contrast(
-        in_file: str, out_file: str, contrast_factor: float = 1.5
+        in_file: Path | str, out_file: Path | str, contrast_factor: float = 1.5
     ) -> None:
         with Image.open(in_file) as img:
             enhancer = ImageEnhance.Contrast(img)
@@ -24,7 +25,7 @@ class image_helper:
             enhanced_img.save(out_file)
 
     @staticmethod
-    def adjust_brightness_opencv(in_file: str, out_file: str, value=50) -> None:
+    def adjust_brightness_opencv(in_file: Path | str, out_file: Path | str, value=50) -> None:
         img = cv2.imread(in_file, cv2.IMREAD_COLOR)
         hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
         h, s, v = cv2.split(hsv)
@@ -38,7 +39,7 @@ class image_helper:
         return img
 
     @staticmethod
-    def get_skew_angle(image_path: str) -> float:
+    def get_skew_angle(image_path: Path | str) -> float:
         with Image.open(image_path) as img:
             gray = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2GRAY)
             if max(gray.shape) > 2500:
@@ -57,7 +58,7 @@ class image_helper:
             return float(angle) if abs(angle) <= 15 else 0.0
 
     @staticmethod
-    def rotate_image(in_file: str, out_file: str, angle: float) -> None:
+    def rotate_image(in_file: Path | str, out_file: Path | str, angle: float) -> None:
         # convert file path to CV2 image
         image = cv2.imread(in_file, cv2.IMREAD_COLOR)
         cv2Image = cv2.cvtColor(image, cv2.IMREAD_COLOR)
@@ -67,7 +68,7 @@ class image_helper:
         cv2.imwrite(out_file, rotated)
 
     @staticmethod
-    def deskew_image(in_file: str, out_file: str, angle: float) -> None:
+    def deskew_image(in_file: Path | str, out_file: Path | str, angle: float) -> None:
         with Image.open(in_file) as im:
             # According to Pillow docs, .rotate() will automatically use Image.NEAREST
             # resampling if image is mode '1' or 'P'

@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from enum import IntEnum
+from pathlib import Path
 
 
 class ProcessMode(IntEnum):
@@ -92,8 +93,6 @@ class page_details:
     orientation: int
     rotate_angle: float
     skew_angle: float
-    is_success: bool
-    error_message: str = ""
     is_rotated: bool = field(init=False)
     is_skewed: bool = field(init=False)
 
@@ -102,9 +101,26 @@ class page_details:
         self.is_skewed = abs(self.skew_angle) != 0.0
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
+class page_text:
+    page_number: int
+    line_number: int
+    text: str
+    coordinates: str
+
+
+@dataclass(frozen=True, slots=True)
 class page_summary:
     page_number: int
-    ocr_pdf: str
-    is_success: bool
+    ocr_pdf: Path | str
+    text: tuple[page_text, ...]
+    is_success: bool = False
+    error_message: str = ""
+
+@dataclass(frozen=True, slots=True)
+class page_result:
+    page_number: int
+    high_image: Path | str
+    low_image: Path | str
+    is_success: bool = False
     error_message: str = ""

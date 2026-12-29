@@ -1,5 +1,6 @@
 import ocrmypdf
 import pytesseract
+from pathlib import Path
 from pytesseract import Output
 
 
@@ -38,8 +39,8 @@ class ocr_helper:
 
     @staticmethod
     def ocr_pdf(
-        image_path: str,
-        output_pdf: str,
+        image_path: Path | str,
+        output_pdf: Path | str,
         dpi: int = 100,
         language: str = "eng",
         timeout: int = 300,

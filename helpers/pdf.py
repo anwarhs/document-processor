@@ -20,7 +20,7 @@ class pdf_helper:
             return document.page_count
 
     @staticmethod
-    def save_page_to_image(page: pymupdf.Page, save_location: str, dpi: int) -> None:
+    def save_page_to_image(page: pymupdf.Page, save_location: Path | str, dpi: int) -> None:
         pixmap = (
             page.get_pixmap(colorspace=pymupdf.csRGB, alpha=False)
             if dpi == 0
@@ -34,7 +34,7 @@ class pdf_helper:
 
     @staticmethod
     def create_zoom_image(
-        page: pymupdf.Page, save_location: str, zoom_factor: float = 2
+        page: pymupdf.Page, save_location: Path | str, zoom_factor: float = 2
     ) -> None:
         matrix = pymupdf.Matrix(zoom_factor, zoom_factor)
         pixmap = page.get_pixmap(matrix=matrix)
@@ -63,7 +63,7 @@ class pdf_helper:
             del pixmap  # Explicitly delete the pixmap object to free memory
 
     @staticmethod
-    def image_to_pdf(image_path: str, output_pdf_path: str, dpi: int = 100) -> None:
+    def image_to_pdf(image_path: str, output_pdf_path: Path | str, dpi: int = 100) -> None:
         with Image.open(image_path) as image:
             width_points = image.width * 72 / dpi
             height_points = image.height * 72 / dpi
@@ -124,3 +124,40 @@ class pdf_helper:
         return [
             (i, min(i + chunk_size - 1, end)) for i in range(start, end + 1, chunk_size)
         ]
+
+    @staticmethod
+    def extract_text(pdf_path: Path | str) -> list[dict]:
+        extracted_data = []
+        with pymupdf.open(pdf_path) as doc:
+            for page_num, page in enumerate(doc, start=1):
+                # Extract text structure as a dictionary
+                page_dict = page.get_text("dict")
+                line_counter = 1
+
+                for block in page_dict.get("blocks", []):
+                    # block["type"] == 0 indicates a text block (1 is an image block)
+                    if block.get("type") != 0:
+                        continue
+
+                    for line in block.get("lines", []):
+                        # Combine text from all spans within the line
+                        line_text = "".join(
+                            span["text"] for span in line.get("spans", [])
+                        ).strip()
+
+                        # Skip empty/whitespace-only lines if desired
+                        if not line_text:
+                            continue
+
+                        # Bounding box coordinates: (x0, y0, x1, y1)
+                        bbox = line["bbox"]
+                        extracted_data.append(
+                            {
+                                "pag_number": page_num,
+                                "line_number": line_counter,
+                                "text": line_text,
+                                "bbox": bbox,
+                            }
+                        )
+                        line_counter += 1
+        return extracted_data

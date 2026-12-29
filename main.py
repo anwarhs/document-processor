@@ -22,11 +22,18 @@ def local_processor(app_settings, root_folder):
         input_file = file_helper.join_paths(
             app_settings.local.file_path, app_settings.local.file_name
         )
+
+        # process the file
+        from services.file import file_service
+        fp = file_service(app_settings, Path(root_folder))
+        fp.run(Path(input_file))
+
+        '''
         # Process the file using FileProcessor
         from utils.file_processor import FileProcessor
-
         file_processor = FileProcessor(app_settings, root_folder)
         file_processor.process_file(input_file)
+        '''
     except Exception:
         logger.exception("Error occurred while processing files in LOCAL mode")
 

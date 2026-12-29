@@ -1,17 +1,20 @@
+import re
+from typing import Any
+
 import pymupdf
 
 from helpers.file import file_helper
 from helpers.image import image_helper
 from helpers.ocr import ocr_helper
 from helpers.pdf import pdf_helper
-from models import ocr_settings, page_details, page_summary
+from models import ocr_settings, page_details, page_summary, page_text
 
 
 class PageProcessor:
     def __init__(self, temp_dir: str, ocr_settings: ocr_settings):
         self.temp_dir = temp_dir
         self.ocr_settings = ocr_settings
-        self.folder = ''
+        self.folder = ""
         self.page_num = 0
 
     def image_name(self, name: str) -> str:
@@ -22,9 +25,9 @@ class PageProcessor:
 
     def process(self, page_num: int, page: pymupdf.Page) -> page_summary:
         self.folder = file_helper.join_paths(self.temp_dir, f"{page_num}")
-        self.page_num = page_num        
-        orientation, rotate, skew_angle = 0, 0, 0
-        try:
+        self.page_num = page_num
+        try:            
+            orientation, rotate, skew_angle = 0, 0, 0
             # create page images
             file_helper.create_directory(self.folder)
             # print(f"Processing page {page_num}")
@@ -52,30 +55,18 @@ class PageProcessor:
 
             skew_angle = _get_page_skew_angle(zoom_image)
             pg_details = page_details(
-                page_num, orientation, rotate, skew_angle, True, ""
+                page_num, orientation, rotate, skew_angle
             )
             ocr_pdf = self._perform_ocr(pg_details, page)
+            # get page text
+            pg_text = self._extract_text(input_dpi_image, pg_details)
             return page_summary(
-                page_num, ocr_pdf, pg_details.is_success, pg_details.error_message
-            )
-        except (OSError, ValueError, RuntimeError) as exc:
-            print(
-                f"Page process failed. page number -> {page_num} \n {exc}", flush=True
-            )
-            pg_details = page_details(
-                page_num, orientation, rotate, skew_angle, False, str(exc)
-            )
-            ocr_pdf = self._perform_ocr(pg_details, page)
-            return page_summary(
-                page_num, ocr_pdf, pg_details.is_success, pg_details.error_message
+                page_num, ocr_pdf, pg_text, pg_details.is_success, pg_details.error_message
             )
         finally:
             file_helper.delete_directory(self.folder)
 
-
-    def _perform_ocr(self,
-        pg_details: page_details, page: pymupdf.Page
-    ) -> str:
+    def _perform_ocr(self, pg_details: page_details, page: pymupdf.Page) -> str:
         pg_number = pg_details.page_number
         out_dpi = self.ocr_settings.output_dpi
         parent_dir = file_helper.get_parent_directory(self.folder)
@@ -105,7 +96,7 @@ class PageProcessor:
                 )
                 final_image = deskew_image
 
-            # perform ocr   
+            # perform ocr
             ocr_helper.ocr_pdf(
                 final_image, destination_pdf, dpi=out_dpi, language="eng", timeout=300
             )
@@ -116,6 +107,34 @@ class PageProcessor:
                 final_image, destination_pdf, dpi=out_dpi, language="eng", timeout=300
             )
         return destination_pdf
+
+    def _extract_text(
+        self, image_path: str, pg_details: page_details
+    ) -> tuple[page_text, ...]:
+        result: list[page_text] = []
+        try:
+            final_image = image_path
+            if pg_details.is_rotated:
+                rotated_image = self.image_name("rotated")
+                image_helper.rotate_image(
+                    final_image, rotated_image, pg_details.rotate_angle
+                )
+                final_image = rotated_image
+
+            if pg_details.is_skewed:
+                deskew_image = self.image_name("deskew")
+                image_helper.deskew_image(
+                    final_image, deskew_image, pg_details.skew_angle
+                )
+                final_image = deskew_image
+
+            ocr_data = ocr_helper.get_data(
+                final_image, self.ocr_settings.timeout_seconds
+            )
+            result = _extract_lines(ocr_data, self.page_num, 5)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Extract Text failed for {image_path}: {exc}", flush=True)
+        return tuple(result)
 
 
 def _get_page_osd(input_image: str, pre_image: str, timeout: int) -> dict:
@@ -145,3 +164,41 @@ def _get_page_skew_angle(image_path: str) -> float:
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"Skew angle detection failed for {image_path}: {exc}", flush=True)
         return 0.0
+
+
+def _extract_lines(
+    data: dict[str, list[Any]], page_number: int, minimum_length: int
+) -> tuple[page_text, ...]:
+    grouped: dict[tuple[int, int, int], list[int]] = {}
+    count = len(data.get("text", []))
+    for index in range(count):
+        text = str(data["text"][index]).strip()
+        if text:
+            key = (
+                int(data["block_num"][index]),
+                int(data["par_num"][index]),
+                int(data["line_num"][index]),
+            )
+            grouped.setdefault(key, []).append(index)
+
+    result: list[page_text] = []
+    for line_number, indices in enumerate(grouped.values(), 1):
+        text = " ".join(str(data["text"][index]).strip() for index in indices)
+        text = re.sub(r"[^.a-zA-Z0-9-:/]", " ", text)
+        text = re.sub(r"\s+", " ", text).strip()
+        if len(text) <= minimum_length:
+            continue
+        left = min(int(data["left"][index]) for index in indices)
+        top = min(int(data["top"][index]) for index in indices)
+        right = max(
+            int(data["left"][index]) + int(data["width"][index]) for index in indices
+        )
+        bottom = max(
+            int(data["top"][index]) + int(data["height"][index]) for index in indices
+        )
+        result.append(
+            page_text(
+                page_number, line_number, text, f"({left}, {top}, {right}, {bottom})"
+            )
+        )
+    return tuple(result)

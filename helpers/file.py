@@ -1,5 +1,6 @@
 import os
 import shutil
+from pathlib import Path
 
 
 class file_helper:
@@ -36,7 +37,7 @@ class file_helper:
         os.makedirs(path, exist_ok=True)
 
     @staticmethod
-    def delete_directory(path: str) -> None:
+    def delete_directory(path: Path | str) -> None:
         try:
             shutil.rmtree(path, ignore_errors=True)
         except OSError as exc:
@@ -47,7 +48,7 @@ class file_helper:
         return os.path.dirname(path.strip("/").strip("\\"))
 
     @staticmethod
-    def move_file(src: str, dst: str) -> None:
+    def move_file(src: Path | str, dst: Path | str) -> None:
         shutil.move(src, dst)
 
     @staticmethod
